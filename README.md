@@ -1,38 +1,18 @@
-Project Link: https://egpmxcjvnfwqdbt5kquunc.streamlit.app/﻿
-# Customer Churn Prediction Using AI
+# Customer Churn Prediction
 
-## Project Overview
-A machine-learning application that estimates
-customer churn using telecom customer data.
+A web app that estimates churn probability from customer tenure, monthly charges, and contract type. A Random Forest classifier is trained on the small sample dataset included in `app.py`.
 
-## Technologies
-- Python
-- Pandas and NumPy
-- Scikit-learn
-- Streamlit
-- Plotly
+## Run locally
 
-## Features
-- Customer churn analytics dashboard
-- Data preprocessing and missing-value handling
-- Logistic Regression and Random Forest
-- Model evaluation and confusion matrix
-- Feature importance analysis
-- Batch customer churn predictions
-- CSV export
+```bash
+python -m pip install -r requirements.txt
+uvicorn app:app --reload
+```
 
-## Run Locally
-1. Install Python.
-2. Create and activate a virtual environment.
-3. Install dependencies using:
-   pip install -r requirements.txt
-4. Put the dataset in the data folder.
-5. Start the dashboard:
-   python -m streamlit run app.py
+Open `http://127.0.0.1:8000` in a browser. Interactive API documentation is available at `/docs`.
 
-## Dataset
-IBM Telco Customer Churn sample dataset.
+## Deploy to Vercel
 
-## Limitations
-This is a learning project. Predictions depend on
-the quality and representativeness of the training data.
+Import this repository into Vercel and deploy from the `main` branch. Vercel detects the FastAPI application exported as `app` in `app.py`.
+
+The app includes customer churn predictions, held-out accuracy/precision/recall, a confusion matrix, feature importance, and the sample dataset. The included dataset has only 20 synthetic records, so model results are for demonstration and should not be used for real customer decisions.

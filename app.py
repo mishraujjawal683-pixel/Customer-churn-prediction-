@@ -1,108 +1,321 @@
+from functools import lru_cache
+from typing import Literal
 
-import streamlit as st
 import pandas as pd
-
-from sklearn.model_selection import train_test_split
+from fastapi import FastAPI
+from fastapi.responses import HTMLResponse
+from pydantic import BaseModel, Field
 from sklearn.compose import ColumnTransformer
-from sklearn.preprocessing import OneHotEncoder
-from sklearn.pipeline import Pipeline
 from sklearn.ensemble import RandomForestClassifier
-from sklearn.metrics import accuracy_score
+from sklearn.metrics import accuracy_score, confusion_matrix, precision_score, recall_score
+from sklearn.model_selection import train_test_split
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import OneHotEncoder
 
-st.set_page_config(page_title="Customer Churn AI", page_icon="📊")
 
-st.title("📊 Customer Churn Prediction Using AI")
-st.write("Predict whether a customer may leave a service.")
+app = FastAPI(title="Customer Churn Prediction")
+FEATURES = ["tenure", "monthly_charges", "contract"]
 
-# Create sample data for learning
-@st.cache_data
+
+class CustomerInput(BaseModel):
+    tenure: int = Field(ge=0, le=72)
+    monthly_charges: float = Field(ge=0, le=1000)
+    contract: Literal["Month-to-month", "One year", "Two year"]
+
+
 def create_data():
-    data = pd.DataFrame({
-        "tenure": [2, 5, 12, 24, 36, 48, 3, 18, 30, 60,
-                   7, 15, 42, 9, 55, 1, 28, 33, 6, 50],
-        "monthly_charges": [90, 85, 70, 60, 55, 50, 95, 75,
-                            65, 45, 88, 72, 52, 92, 48, 99,
-                            62, 58, 86, 47],
-        "contract": ["Month-to-month", "Month-to-month",
-                     "Month-to-month", "One year", "One year",
-                     "Two year", "Month-to-month", "One year",
-                     "Two year", "Two year", "Month-to-month",
-                     "One year", "Two year", "Month-to-month",
-                     "Two year", "Month-to-month", "One year",
-                     "Two year", "Month-to-month", "Two year"],
-        "churn": [1, 1, 1, 0, 0, 0, 1, 0, 0, 0,
-                  1, 0, 0, 1, 0, 1, 0, 0, 1, 0]
-    })
-    return data
+    return pd.DataFrame(
+        {
+            "tenure": [
+                2, 5, 12, 24, 36, 48, 3, 18, 30, 60,
+                7, 15, 42, 9, 55, 1, 28, 33, 6, 50,
+            ],
+            "monthly_charges": [
+                90, 85, 70, 60, 55, 50, 95, 75, 65, 45,
+                88, 72, 52, 92, 48, 99, 62, 58, 86, 47,
+            ],
+            "contract": [
+                "Month-to-month", "Month-to-month", "Month-to-month",
+                "One year", "One year", "Two year", "Month-to-month",
+                "One year", "Two year", "Two year", "Month-to-month",
+                "One year", "Two year", "Month-to-month", "Two year",
+                "Month-to-month", "One year", "Two year",
+                "Month-to-month", "Two year",
+            ],
+            "churn": [
+                1, 1, 1, 0, 0, 0, 1, 0, 0, 0,
+                1, 0, 0, 1, 0, 1, 0, 0, 1, 0,
+            ],
+        }
+    )
 
-df = create_data()
 
-X = df[["tenure", "monthly_charges", "contract"]]
-y = df["churn"]
+@lru_cache(maxsize=1)
+def get_model():
+    data = create_data()
+    features = data[FEATURES]
+    target = data["churn"]
+    x_train, x_test, y_train, y_test = train_test_split(
+        features, target, test_size=0.25, random_state=42, stratify=target
+    )
 
-# Split data for training and evaluation
-X_train, X_test, y_train, y_test = train_test_split(
-    X, y, test_size=0.25, random_state=42, stratify=y
-)
+    preprocessor = ColumnTransformer(
+        [
+            (
+                "contract",
+                OneHotEncoder(handle_unknown="ignore"),
+                ["contract"],
+            )
+        ],
+        remainder="passthrough",
+    )
+    model = Pipeline(
+        [
+            ("preprocessor", preprocessor),
+            (
+                "classifier",
+                RandomForestClassifier(
+                    n_estimators=100, random_state=42, class_weight="balanced"
+                ),
+            ),
+        ]
+    )
+    model.fit(x_train, y_train)
+    predictions = model.predict(x_test)
+    matrix = confusion_matrix(y_test, predictions, labels=[0, 1])
 
-# Convert contract categories into numeric features
-preprocessor = ColumnTransformer([
-    ("contract", OneHotEncoder(handle_unknown="ignore"),
-     ["contract"])
-], remainder="passthrough")
+    feature_names = model.named_steps["preprocessor"].get_feature_names_out()
+    importances = model.named_steps["classifier"].feature_importances_
+    feature_importance = sorted(
+        [
+            {
+                "feature": name.replace("contract__", "").replace("remainder__", ""),
+                "importance": float(importance),
+            }
+            for name, importance in zip(feature_names, importances)
+        ],
+        key=lambda item: item["importance"],
+        reverse=True,
+    )
 
-model = Pipeline([
-    ("preprocessor", preprocessor),
-    ("classifier", RandomForestClassifier(
-        n_estimators=100, random_state=42, class_weight="balanced"
-    ))
-])
+    return {
+        "model": model,
+        "data": data,
+        "accuracy": float(accuracy_score(y_test, predictions)),
+        "precision": float(precision_score(y_test, predictions, zero_division=0)),
+        "recall": float(recall_score(y_test, predictions, zero_division=0)),
+        "confusion_matrix": matrix.tolist(),
+        "feature_importance": feature_importance,
+    }
 
-model.fit(X_train, y_train)
 
-predictions = model.predict(X_test)
-accuracy = accuracy_score(y_test, predictions)
+@app.get("/", response_class=HTMLResponse)
+def home():
+    return HTMLResponse(
+        """
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Customer Churn Prediction</title>
+  <style>
+    :root { color-scheme: light; font-family: Inter, ui-sans-serif, system-ui, sans-serif; color: #172033; background: #f3f6fb; }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 40px 18px; }
+    main { max-width: 820px; margin: auto; }
+    header { margin: 0 0 24px; }
+    h1 { margin: 0 0 8px; font-size: clamp(1.8rem, 5vw, 2.5rem); }
+    p { color: #5c667a; line-height: 1.55; }
+    .card { background: white; border: 1px solid #e1e7f0; border-radius: 16px; padding: 24px; margin: 16px 0; box-shadow: 0 8px 26px #2030500a; }
+    label { display: block; font-weight: 650; margin: 16px 0 8px; }
+    input, select { width: 100%; padding: 11px 12px; border: 1px solid #ccd4e0; border-radius: 8px; font: inherit; background: white; }
+    button { border: 0; border-radius: 9px; background: #4f46e5; color: white; padding: 12px 18px; font: inherit; font-weight: 700; cursor: pointer; }
+    button:hover { background: #4338ca; }
+    button:disabled { opacity: .65; cursor: wait; }
+    .result { margin-top: 20px; padding: 16px; border-radius: 10px; background: #f7f8fc; }
+    .result strong { font-size: 1.4rem; }
+    .metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .metric { padding: 14px; background: #f7f8fc; border-radius: 10px; }
+    .metric strong { display: block; font-size: 1.25rem; margin-top: 6px; }
+    .muted { font-size: .9rem; }
+    .table-wrap { overflow: auto; max-height: 300px; margin-top: 12px; }
+    table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+    th, td { padding: 8px; border-bottom: 1px solid #e8ebf2; text-align: left; }
+    th:last-child, td:last-child { text-align: right; }
+    .bar { height: 8px; background: #e6e8f4; border-radius: 8px; overflow: hidden; min-width: 80px; }
+    .bar span { display: block; height: 100%; background: #4f46e5; }
+    .error { color: #b42318; }
+    @media (max-width: 560px) { body { padding: 24px 12px; } .card { padding: 18px; } .metrics { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Customer Churn Prediction</h1>
+    <p>Explore how tenure, monthly charges, and contract type relate to customer churn.</p>
+  </header>
+  <section class="card">
+    <h2>Predict a Customer</h2>
+    <form id="prediction-form">
+      <label for="tenure">Customer tenure (months)</label>
+      <input id="tenure" name="tenure" type="number" min="0" max="72" step="1" value="6" required>
+      <label for="monthly_charges">Monthly charges</label>
+      <input id="monthly_charges" name="monthly_charges" type="number" min="0" max="1000" step="0.01" value="80" required>
+      <label for="contract">Contract type</label>
+      <select id="contract" name="contract">
+        <option>Month-to-month</option>
+        <option>One year</option>
+        <option>Two year</option>
+      </select>
+      <p><button id="submit" type="submit">Predict Churn</button></p>
+    </form>
+    <div id="result" aria-live="polite"></div>
+  </section>
+  <section class="card">
+    <h2>Model Evaluation</h2>
+    <p id="records" class="muted">Loading model evaluation…</p>
+    <div class="metrics">
+      <div class="metric">Test accuracy<strong id="accuracy">—</strong></div>
+      <div class="metric">Churn precision<strong id="precision">—</strong></div>
+      <div class="metric">Churn recall<strong id="recall">—</strong></div>
+    </div>
+    <h3>Confusion Matrix</h3>
+    <p id="matrix" class="muted">Loading…</p>
+    <h3>Feature Importance</h3>
+    <div id="importance" class="table-wrap">Loading…</div>
+    <p class="muted">This score uses a tiny synthetic dataset and is not a reliable estimate of real-world performance.</p>
+    <details>
+      <summary>View sample customer data</summary>
+      <div id="dataset" class="table-wrap"></div>
+    </details>
+  </section>
+</main>
+<script>
+  const form = document.querySelector("#prediction-form");
+  const button = document.querySelector("#submit");
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    button.disabled = true;
+    document.querySelector("#result").textContent = "Calculating…";
+    try {
+      const values = Object.fromEntries(new FormData(form));
+      const response = await fetch("/api/predict", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          tenure: Number(values.tenure),
+          monthly_charges: Number(values.monthly_charges),
+          contract: values.contract
+        })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Prediction failed.");
+      const result = document.createElement("div");
+      result.className = "result";
+      const heading = document.createElement("strong");
+      heading.textContent = `Estimated churn probability: ${(data.churn_probability * 100).toFixed(1)}%`;
+      const outcome = document.createElement("p");
+      outcome.textContent = data.will_churn
+        ? "The model predicts that this customer may churn."
+        : "The model predicts that this customer may stay.";
+      result.append(heading, outcome);
+      document.querySelector("#result").replaceChildren(result);
+    } catch (error) {
+      const message = document.createElement("p");
+      message.className = "error";
+      message.textContent = error.message;
+      document.querySelector("#result").replaceChildren(message);
+    } finally {
+      button.disabled = false;
+    }
+  });
+  async function loadMetrics() {
+    const response = await fetch("/api/metrics");
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.detail || "Could not load evaluation.");
+    document.querySelector("#records").textContent = `Evaluation uses a held-out test split from ${data.total_rows} synthetic sample records.`;
+    document.querySelector("#accuracy").textContent = `${(data.accuracy * 100).toFixed(0)}%`;
+    document.querySelector("#precision").textContent = `${(data.precision * 100).toFixed(0)}%`;
+    document.querySelector("#recall").textContent = `${(data.recall * 100).toFixed(0)}%`;
+    const matrix = data.confusion_matrix;
+    document.querySelector("#matrix").textContent =
+      `Actual stay → predicted stay: ${matrix[0][0]} · Actual stay → predicted churn: ${matrix[0][1]} · Actual churn → predicted stay: ${matrix[1][0]} · Actual churn → predicted churn: ${matrix[1][1]}`;
+    const table = document.createElement("table");
+    for (const item of data.feature_importance) {
+      const row = table.insertRow();
+      const name = row.insertCell();
+      name.textContent = item.feature;
+      const value = row.insertCell();
+      value.textContent = `${(item.importance * 100).toFixed(1)}%`;
+      const barCell = row.insertCell();
+      const bar = document.createElement("div");
+      bar.className = "bar";
+      const fill = document.createElement("span");
+      fill.style.width = `${item.importance * 100}%`;
+      bar.append(fill);
+      barCell.append(bar);
+    }
+    document.querySelector("#importance").replaceChildren(table);
+  }
+  async function loadDataset() {
+    const response = await fetch("/api/data");
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.detail || "Could not load sample data.");
+    const table = document.createElement("table");
+    const header = table.createTHead().insertRow();
+    for (const column of data.columns) {
+      const cell = document.createElement("th");
+      cell.textContent = column;
+      header.append(cell);
+    }
+    const body = table.createTBody();
+    for (const record of data.rows) {
+      const row = body.insertRow();
+      for (const value of record) {
+        const cell = row.insertCell();
+        cell.textContent = value;
+      }
+    }
+    document.querySelector("#dataset").replaceChildren(table);
+  }
+  loadMetrics().catch((error) => { document.querySelector("#records").textContent = error.message; });
+  loadDataset().catch((error) => { document.querySelector("#dataset").textContent = error.message; });
+</script>
+</body>
+</html>
+"""
+    )
 
-st.subheader("Model Evaluation")
-st.metric("Test accuracy", f"{accuracy:.0%}")
-st.caption(
-    "This score uses a tiny synthetic dataset and is not a "
-    "reliable estimate of real-world performance."
-)
 
-st.subheader("Predict a Customer")
+@app.post("/api/predict")
+def predict(customer: CustomerInput):
+    model = get_model()["model"]
+    customer_data = pd.DataFrame([customer.model_dump()], columns=FEATURES)
+    classifier = model.named_steps["classifier"]
+    probabilities = model.predict_proba(customer_data)[0]
+    churn_index = list(classifier.classes_).index(1)
+    probability = float(probabilities[churn_index])
+    return {
+        "will_churn": bool(model.predict(customer_data)[0]),
+        "churn_probability": probability,
+    }
 
-tenure = st.slider("Customer tenure (months)", 0, 72, 6)
-charges = st.number_input(
-    "Monthly charges", min_value=0.0,
-    max_value=1000.0, value=80.0
-)
-contract = st.selectbox(
-    "Contract type",
-    ["Month-to-month", "One year", "Two year"]
-)
 
-if st.button("Predict Churn"):
-    customer = pd.DataFrame({
-        "tenure": [tenure],
-        "monthly_charges": [charges],
-        "contract": [contract]
-    })
+@app.get("/api/metrics")
+def metrics():
+    result = get_model()
+    return {
+        "total_rows": len(result["data"]),
+        "accuracy": result["accuracy"],
+        "precision": result["precision"],
+        "recall": result["recall"],
+        "confusion_matrix": result["confusion_matrix"],
+        "feature_importance": result["feature_importance"],
+    }
 
-    result = model.predict(customer)[0]
-    probabilities = model.predict_proba(customer)[0]
-    churn_probability = probabilities[
-        list(model.named_steps["classifier"].classes_).index(1)
-    ]
 
-    st.metric("Estimated churn probability",
-              f"{churn_probability:.1%}")
-
-    if result == 1:
-        st.warning("The model predicts that this customer may churn.")
-    else:
-        st.success("The model predicts that this customer may stay.")
-
-st.subheader("Sample Customer Data")
-st.dataframe(df, use_container_width=True)
-
+@app.get("/api/data")
+def dataset():
+    data = get_model()["data"]
+    return {"columns": data.columns.tolist(), "rows": data.values.tolist()}
