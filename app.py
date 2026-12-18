@@ -123,91 +123,300 @@ def home():
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Customer Churn Prediction</title>
+  <meta name="theme-color" content="#f5f7fc">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%235146e5'/%3E%3Cpath d='M15 44V20m0 24h34M24 36l8-8 7 6 10-15' fill='none' stroke='white' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <title>Customer Lens · Churn Intelligence</title>
   <style>
-    :root { color-scheme: light; font-family: Inter, ui-sans-serif, system-ui, sans-serif; color: #172033; background: #f3f6fb; }
+    :root {
+      color-scheme: light;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #16213b;
+      background: #f5f7fc;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+      --ink: #16213b;
+      --muted: #74809a;
+      --line: #e7eaf2;
+      --brand: #5146e5;
+      --brand-dark: #3d34be;
+      --mint: #18a889;
+      --surface: #fff;
+    }
     * { box-sizing: border-box; }
-    body { margin: 0; padding: 40px 18px; }
-    main { max-width: 820px; margin: auto; }
-    header { margin: 0 0 24px; }
-    h1 { margin: 0 0 8px; font-size: clamp(1.8rem, 5vw, 2.5rem); }
-    p { color: #5c667a; line-height: 1.55; }
-    .card { background: white; border: 1px solid #e1e7f0; border-radius: 16px; padding: 24px; margin: 16px 0; box-shadow: 0 8px 26px #2030500a; }
-    label { display: block; font-weight: 650; margin: 16px 0 8px; }
-    input, select { width: 100%; padding: 11px 12px; border: 1px solid #ccd4e0; border-radius: 8px; font: inherit; background: white; }
-    button { border: 0; border-radius: 9px; background: #4f46e5; color: white; padding: 12px 18px; font: inherit; font-weight: 700; cursor: pointer; }
-    button:hover { background: #4338ca; }
-    button:disabled { opacity: .65; cursor: wait; }
-    .result { margin-top: 20px; padding: 16px; border-radius: 10px; background: #f7f8fc; }
-    .result strong { font-size: 1.4rem; }
-    .metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-    .metric { padding: 14px; background: #f7f8fc; border-radius: 10px; }
-    .metric strong { display: block; font-size: 1.25rem; margin-top: 6px; }
-    .muted { font-size: .9rem; }
-    .table-wrap { overflow: auto; max-height: 300px; margin-top: 12px; }
-    table { border-collapse: collapse; width: 100%; font-size: .9rem; }
-    th, td { padding: 8px; border-bottom: 1px solid #e8ebf2; text-align: left; }
-    th:last-child, td:last-child { text-align: right; }
-    .bar { height: 8px; background: #e6e8f4; border-radius: 8px; overflow: hidden; min-width: 80px; }
-    .bar span { display: block; height: 100%; background: #4f46e5; }
-    .error { color: #b42318; }
-    .batch-results { margin-top: 16px; }
-    .download { display: inline-block; margin: 8px 0; color: #4338ca; font-weight: 700; }
-    @media (max-width: 560px) { body { padding: 24px 12px; } .card { padding: 18px; } .metrics { grid-template-columns: 1fr; } }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(ellipse at 12% 0%, #e8eaff 0, transparent 34rem),
+        radial-gradient(ellipse at 100% 28%, #e5f6f2 0, transparent 30rem),
+        #f5f7fc;
+    }
+    button, input, select { font: inherit; }
+    .shell { max-width: 1180px; margin: 0 auto; padding: 30px 28px 56px; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 52px; }
+    .brand { display: flex; align-items: center; gap: 11px; color: var(--ink); text-decoration: none; font-weight: 780; letter-spacing: -.03em; }
+    .brand-mark { display: grid; width: 40px; height: 40px; place-items: center; color: #fff; background: linear-gradient(145deg, #7166ff, #473cc9); border-radius: 13px; box-shadow: 0 7px 16px #5146e538; }
+    .brand-mark svg { width: 22px; height: 22px; }
+    .top-note { display: flex; align-items: center; gap: 9px; color: #6d7890; font-size: .82rem; font-weight: 650; }
+    .live-dot { width: 8px; height: 8px; border-radius: 50%; background: #17ad88; box-shadow: 0 0 0 4px #17ad881c; }
+    .hero { display: flex; justify-content: space-between; align-items: end; gap: 24px; margin-bottom: 28px; }
+    .eyebrow { margin: 0 0 12px; color: var(--brand); font-size: .73rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { max-width: 680px; margin: 0; font-size: clamp(2.1rem, 5vw, 3.45rem); line-height: 1.04; letter-spacing: -.065em; }
+    .hero-copy { max-width: 575px; margin: 14px 0 0; color: #69758e; font-size: 1rem; line-height: 1.7; }
+    .model-chip { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; padding: 12px 15px; border: 1px solid #e7e8f5; border-radius: 14px; color: #505b77; background: #ffffffbd; font-size: .82rem; font-weight: 700; box-shadow: 0 6px 20px #29345d08; }
+    .model-icon { display: grid; width: 31px; height: 31px; place-items: center; border-radius: 10px; background: #efedff; color: var(--brand); }
+    .model-chip small { display: block; margin-top: 2px; color: #8992a6; font-size: .7rem; font-weight: 550; }
+    .dashboard { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(320px, .88fr); gap: 20px; align-items: start; }
+    .column { display: grid; gap: 20px; min-width: 0; }
+    .card { border: 1px solid #e8ebf3; border-radius: 22px; background: #ffffffed; box-shadow: 0 14px 40px #2632510b; }
+    .card-pad { padding: 25px; }
+    .card-head { display: flex; justify-content: space-between; align-items: start; gap: 16px; margin-bottom: 22px; }
+    h2 { margin: 0; font-size: 1.12rem; letter-spacing: -.035em; }
+    h3 { margin: 25px 0 13px; font-size: .92rem; letter-spacing: -.02em; }
+    .subcopy { margin: 6px 0 0; color: var(--muted); font-size: .84rem; line-height: 1.55; }
+    .step-tag { color: #8a93a8; font-size: .73rem; font-weight: 750; letter-spacing: .08em; white-space: nowrap; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+    .field { margin-bottom: 17px; }
+    label { display: block; margin-bottom: 8px; color: #3c4761; font-size: .82rem; font-weight: 700; }
+    .input-wrap { position: relative; }
+    input[type=number], select, input[type=file] {
+      width: 100%;
+      min-height: 48px;
+      padding: 11px 13px;
+      border: 1px solid #e0e4ee;
+      border-radius: 11px;
+      outline: none;
+      color: var(--ink);
+      background: #fbfcfe;
+      transition: border-color .18s, box-shadow .18s, background .18s;
+    }
+    input[type=number]:focus, select:focus, input[type=file]:focus {
+      border-color: #928bff;
+      background: #fff;
+      box-shadow: 0 0 0 4px #5146e516;
+    }
+    input[type=file] { min-height: 0; padding: 10px; color: #69758e; font-size: .78rem; }
+    input[type=file]::file-selector-button { margin-right: 11px; padding: 8px 10px; border: 0; border-radius: 8px; color: var(--brand-dark); background: #efedff; font-weight: 700; cursor: pointer; }
+    .input-suffix { position: absolute; top: 50%; right: 13px; transform: translateY(-50%); color: #8992a6; font-size: .78rem; pointer-events: none; }
+    .primary {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 9px;
+      width: 100%;
+      min-height: 49px;
+      padding: 12px 17px;
+      border: 0;
+      border-radius: 11px;
+      color: #fff;
+      background: linear-gradient(105deg, #5c51ed, #473bc8);
+      box-shadow: 0 8px 18px #5146e52b;
+      font-weight: 750;
+      cursor: pointer;
+      transition: transform .18s, box-shadow .18s, opacity .18s;
+    }
+    .primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 11px 22px #5146e53b; }
+    .primary:disabled { opacity: .65; cursor: wait; }
+    .primary svg { width: 17px; height: 17px; }
+    .result { display: flex; align-items: center; gap: 20px; margin-top: 18px; padding: 17px; border: 1px solid var(--line); border-radius: 16px; background: #fafbff; animation: appear .28s ease both; }
+    .result-ring { --probability: 0%; --ring: #e8eaf2; display: grid; flex: 0 0 auto; width: 82px; height: 82px; place-items: center; border-radius: 50%; background: conic-gradient(var(--ring) var(--probability), #eaedf4 0); }
+    .result-ring-inner { display: grid; width: 65px; height: 65px; place-items: center; align-content: center; border-radius: 50%; background: #fff; }
+    .result-ring strong { font-size: 1.08rem; letter-spacing: -.04em; }
+    .result-ring small { margin-top: 1px; color: #8992a6; font-size: .58rem; font-weight: 700; text-transform: uppercase; }
+    .result-copy { min-width: 0; }
+    .result-copy .eyebrow { margin-bottom: 5px; font-size: .62rem; }
+    .result-copy h3 { margin: 0; font-size: 1rem; }
+    .result-copy p { margin: 5px 0 0; color: #778198; font-size: .78rem; line-height: 1.45; }
+    .empty-result { margin-top: 17px; padding: 15px 16px; border: 1px dashed #dfe3ed; border-radius: 13px; color: #8992a6; font-size: .82rem; }
+    .risk .result-ring { --ring: #ed8b50; }
+    .risk .result-copy .eyebrow { color: #d97736; }
+    .stable .result-ring { --ring: #21aa88; }
+    .stable .result-copy .eyebrow { color: #16896e; }
+    .batch-card { overflow: hidden; position: relative; }
+    .batch-card::after { position: absolute; top: -45px; right: -40px; width: 140px; height: 140px; border: 1px solid #eeedff; border-radius: 50%; content: ""; pointer-events: none; }
+    .batch-card .card-pad { position: relative; z-index: 1; }
+    .batch-guide { margin: 0 0 14px; padding: 11px 12px; border-radius: 10px; color: #6f7890; background: #f7f8fc; font-size: .72rem; line-height: 1.6; }
+    code { color: #4f46d2; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .7rem; }
+    .download { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; padding: 10px 13px; border: 1px solid #dcd9ff; border-radius: 10px; color: var(--brand-dark); background: #f5f4ff; font-size: .8rem; font-weight: 750; text-decoration: none; }
+    .download:hover { background: #eeedff; }
+    .batch-success { margin: 12px 0 0; color: #17866e; font-size: .82rem; font-weight: 700; }
+    .error { margin: 12px 0 0; color: #b42318; font-size: .82rem; line-height: 1.5; }
+    .metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+    .metric { min-width: 0; padding: 13px 12px; border: 1px solid #edf0f5; border-radius: 13px; background: linear-gradient(145deg, #fff, #fafbfe); }
+    .metric-label { color: #8490a6; font-size: .67rem; font-weight: 700; line-height: 1.35; }
+    .metric strong { display: block; margin-top: 7px; color: #28334f; font-size: 1.25rem; letter-spacing: -.045em; }
+    .model-note { margin: 14px 0 0; color: #8a93a7; font-size: .71rem; line-height: 1.55; }
+    .matrix { display: grid; grid-template-columns: auto 1fr 1fr; gap: 5px; align-items: stretch; font-size: .7rem; }
+    .matrix div { min-width: 0; padding: 9px 7px; border-radius: 8px; text-align: center; }
+    .matrix .matrix-head { color: #8892a6; font-weight: 700; }
+    .matrix .matrix-label { display: flex; align-items: center; justify-content: flex-start; color: #768098; text-align: left; }
+    .matrix .matrix-value { color: #343e5a; background: #f4f5fb; font-size: .86rem; font-weight: 800; }
+    .feature-list { display: grid; gap: 12px; }
+    .feature-topline { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 6px; color: #69758d; font-size: .73rem; }
+    .feature-topline strong { color: #414c66; font-size: .72rem; }
+    .feature-track { height: 7px; overflow: hidden; border-radius: 8px; background: #eff0f7; }
+    .feature-fill { height: 100%; border-radius: inherit; background: linear-gradient(90deg, #7368f6, #a59eff); }
+    .section-card { margin-top: 20px; padding: 23px 25px; }
+    .section-header { display: flex; justify-content: space-between; align-items: end; gap: 12px; }
+    .section-header .subcopy { margin-top: 5px; }
+    .table-wrap { overflow: auto; max-height: 290px; margin-top: 14px; border: 1px solid #edf0f5; border-radius: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: .75rem; }
+    th, td { padding: 10px 12px; border-bottom: 1px solid #edf0f5; text-align: left; white-space: nowrap; }
+    th { position: sticky; top: 0; color: #7d879c; background: #f8f9fc; font-size: .66rem; font-weight: 750; letter-spacing: .04em; text-transform: uppercase; }
+    td { color: #4b5670; }
+    tbody tr:last-child td { border-bottom: 0; }
+    details { margin-top: 18px; }
+    summary { width: fit-content; color: #626e87; font-size: .78rem; font-weight: 700; cursor: pointer; }
+    .footer { display: flex; justify-content: space-between; gap: 12px; margin-top: 22px; color: #969eb0; font-size: .68rem; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; clip-path: inset(50%); }
+    @keyframes appear { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+    @media (max-width: 860px) {
+      .shell { max-width: 700px; padding-top: 23px; }
+      .topbar { margin-bottom: 38px; }
+      .hero { align-items: start; flex-direction: column; }
+      .dashboard { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 560px) {
+      .shell { padding: 18px 14px 35px; }
+      .topbar { margin-bottom: 32px; }
+      .top-note { font-size: .7rem; }
+      .brand-mark { width: 36px; height: 36px; }
+      .hero { gap: 15px; margin-bottom: 21px; }
+      h1 { font-size: 2.25rem; }
+      .hero-copy { font-size: .9rem; }
+      .card-pad, .section-card { padding: 19px; }
+      .form-grid { grid-template-columns: 1fr; gap: 0; }
+      .metrics { gap: 7px; }
+      .metric { padding: 11px 9px; }
+      .metric-label { font-size: .62rem; }
+      .metric strong { font-size: 1.05rem; }
+      .result { gap: 13px; padding: 13px; }
+      .result-ring { width: 72px; height: 72px; }
+      .result-ring-inner { width: 57px; height: 57px; }
+      .section-header { align-items: start; flex-direction: column; }
+      .footer { flex-direction: column; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; } }
   </style>
 </head>
 <body>
-<main>
-  <header>
-    <h1>Customer Churn Prediction</h1>
-    <p>Explore how tenure, monthly charges, and contract type relate to customer churn.</p>
-  </header>
-  <section class="card">
-    <h2>Predict a Customer</h2>
-    <form id="prediction-form">
-      <label for="tenure">Customer tenure (months)</label>
-      <input id="tenure" name="tenure" type="number" min="0" max="72" step="1" value="6" required>
-      <label for="monthly_charges">Monthly charges</label>
-      <input id="monthly_charges" name="monthly_charges" type="number" min="0" max="1000" step="0.01" value="80" required>
-      <label for="contract">Contract type</label>
-      <select id="contract" name="contract">
-        <option>Month-to-month</option>
-        <option>One year</option>
-        <option>Two year</option>
-      </select>
-      <p><button id="submit" type="submit">Predict Churn</button></p>
-    </form>
-    <div id="result" aria-live="polite"></div>
-  </section>
-  <section class="card">
-    <h2>Batch Predictions</h2>
-    <p>Upload a CSV with <code>tenure</code>, <code>monthly_charges</code>, and <code>contract</code> columns. Maximum 5,000 customers per file.</p>
-    <p class="muted">Contract values: Month-to-month, One year, or Two year.</p>
-    <form id="batch-form">
-      <label for="csv-file">Customer CSV file</label>
-      <input id="csv-file" name="file" type="file" accept=".csv,text/csv" required>
-      <p><button id="batch-submit" type="submit">Predict CSV</button></p>
-    </form>
-    <div id="batch-result" aria-live="polite"></div>
-  </section>
-  <section class="card">
-    <h2>Model Evaluation</h2>
-    <p id="records" class="muted">Loading model evaluation…</p>
-    <div class="metrics">
-      <div class="metric">Test accuracy<strong id="accuracy">—</strong></div>
-      <div class="metric">Churn precision<strong id="precision">—</strong></div>
-      <div class="metric">Churn recall<strong id="recall">—</strong></div>
+<main class="shell">
+  <nav class="topbar" aria-label="App header">
+    <a class="brand" href="/" aria-label="Customer Lens home">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M4 17.5V6.8M4 17.5H20M8 14l3.1-3.1 2.6 2.1L19 7.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="19" cy="7" r="1.5" fill="currentColor"/></svg>
+      </span>
+      <span>Customer Lens</span>
+    </a>
+    <span class="top-note"><span class="live-dot"></span> Churn intelligence demo</span>
+  </nav>
+  <header class="hero">
+    <div>
+      <p class="eyebrow">Customer analytics · 01</p>
+      <h1><span>See churn risk</span><br><span>before it happens.</span></h1>
+      <p class="hero-copy">Explore how contract, tenure, and monthly charges shape customer retention. Run a quick estimate or score a whole CSV.</p>
     </div>
-    <h3>Confusion Matrix</h3>
-    <p id="matrix" class="muted">Loading…</p>
-    <h3>Feature Importance</h3>
-    <div id="importance" class="table-wrap">Loading…</div>
-    <p class="muted">This score uses a tiny synthetic dataset and is not a reliable estimate of real-world performance.</p>
+    <div class="model-chip">
+      <span class="model-icon" aria-hidden="true">✦</span>
+      <span>Random Forest<small>Demo model · sample data</small></span>
+    </div>
+  </header>
+  <div class="dashboard">
+    <div class="column">
+      <section class="card card-pad">
+        <div class="card-head">
+          <div><p class="eyebrow">Quick estimate</p><h2>Customer profile</h2><p class="subcopy">Enter a few details to estimate churn probability.</p></div>
+          <span class="step-tag">01 / 02</span>
+        </div>
+        <form id="prediction-form">
+          <div class="form-grid">
+            <div class="field">
+              <label for="tenure">Customer tenure</label>
+              <div class="input-wrap">
+                <input id="tenure" name="tenure" type="number" min="0" max="72" step="1" value="6" required>
+                <span class="input-suffix">months</span>
+              </div>
+            </div>
+            <div class="field">
+              <label for="monthly_charges">Monthly charges</label>
+              <div class="input-wrap">
+                <input id="monthly_charges" name="monthly_charges" type="number" min="0" max="1000" step="0.01" value="80" required>
+                <span class="input-suffix">per month</span>
+              </div>
+            </div>
+          </div>
+          <div class="field">
+            <label for="contract">Contract type</label>
+            <select id="contract" name="contract">
+              <option>Month-to-month</option>
+              <option>One year</option>
+              <option>Two year</option>
+            </select>
+          </div>
+          <button class="primary" id="submit" type="submit">
+            <span>Estimate churn risk</span>
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 10h12m-5-5 5 5-5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </form>
+        <div id="result" aria-live="polite"><div class="empty-result">Your prediction will appear here.</div></div>
+      </section>
+      <section class="card batch-card">
+        <div class="card-pad">
+          <div class="card-head">
+            <div><p class="eyebrow">For a customer list</p><h2>Batch predictions</h2><p class="subcopy">Score multiple customers and export the results.</p></div>
+            <span class="model-icon" aria-hidden="true">↗</span>
+          </div>
+          <p class="batch-guide">Required columns: <code>tenure</code>, <code>monthly_charges</code>, <code>contract</code><br>Up to 5,000 rows · CSV up to 2 MB</p>
+          <form id="batch-form">
+            <div class="field">
+              <label for="csv-file">Choose a customer CSV</label>
+              <input id="csv-file" name="file" type="file" accept=".csv,text/csv" required>
+            </div>
+            <button class="primary" id="batch-submit" type="submit">
+              <span>Score customer list</span>
+              <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 3v9m0 0 3-3m-3 3L7 9m-3 7h12" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+          </form>
+          <div id="batch-result" aria-live="polite"></div>
+        </div>
+      </section>
+    </div>
+    <aside class="card card-pad">
+      <div class="card-head">
+        <div><p class="eyebrow">Model snapshot</p><h2>How the model performs</h2></div>
+        <span class="step-tag">HOLDOUT</span>
+      </div>
+      <p id="records" class="subcopy">Loading model evaluation…</p>
+      <div class="metrics">
+        <div class="metric"><span class="metric-label">Accuracy</span><strong id="accuracy">—</strong></div>
+        <div class="metric"><span class="metric-label">Churn precision</span><strong id="precision">—</strong></div>
+        <div class="metric"><span class="metric-label">Churn recall</span><strong id="recall">—</strong></div>
+      </div>
+      <p class="model-note">These scores use a tiny synthetic dataset and are only for demonstration—not a reliable estimate of real-world performance.</p>
+      <h3>Prediction breakdown</h3>
+      <div id="matrix" class="matrix" aria-label="Confusion matrix">
+        <div></div><div class="matrix-head">Pred. stay</div><div class="matrix-head">Pred. churn</div>
+        <div class="matrix-label">Actual stay</div><div class="matrix-value">—</div><div class="matrix-value">—</div>
+        <div class="matrix-label">Actual churn</div><div class="matrix-value">—</div><div class="matrix-value">—</div>
+      </div>
+      <h3>What influences the model</h3>
+      <div id="importance" class="feature-list"><span class="subcopy">Loading feature importance…</span></div>
+    </aside>
+  </div>
+  <section class="card section-card">
+    <div class="section-header">
+      <div><p class="eyebrow">Example data</p><h2>Meet the sample customers</h2><p class="subcopy">A small synthetic dataset used to train this demo model.</p></div>
+      <span class="step-tag">20 RECORDS</span>
+    </div>
     <details>
-      <summary>View sample customer data</summary>
+      <summary>Browse sample dataset</summary>
       <div id="dataset" class="table-wrap"></div>
     </details>
   </section>
+  <footer class="footer">
+    <span>Customer Lens · Churn prediction demo</span>
+    <span>Predictions are estimates, not guarantees. Don’t use this synthetic demo for real customer decisions.</span>
+  </footer>
 </main>
 <script>
   const form = document.querySelector("#prediction-form");
@@ -215,7 +424,7 @@ def home():
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     button.disabled = true;
-    document.querySelector("#result").textContent = "Calculating…";
+    document.querySelector("#result").textContent = "Calculating estimate…";
     try {
       const values = Object.fromEntries(new FormData(form));
       const response = await fetch("/api/predict", {
@@ -227,55 +436,35 @@ def home():
           contract: values.contract
         })
       });
-      const batchForm = document.querySelector("#batch-form");
-      const batchButton = document.querySelector("#batch-submit");
-      batchForm.addEventListener("submit", async (event) => {
-        event.preventDefault();
-        batchButton.disabled = true;
-        const result = document.querySelector("#batch-result");
-        result.textContent = "Processing customers…";
-        try {
-          const response = await fetch("/api/predict-batch", {
-            method: "POST",
-            body: new FormData(batchForm)
-          });
-          if (!response.ok) {
-            const error = await response.json();
-            throw new Error(error.detail || "Batch prediction failed.");
-          }
-          const blob = await response.blob();
-          const url = URL.createObjectURL(blob);
-          const link = document.createElement("a");
-          link.className = "download";
-          link.href = url;
-          link.download = "customer-churn-predictions.csv";
-          link.textContent = "Download prediction results (CSV)";
-          const message = document.createElement("p");
-          message.textContent = "Predictions are ready.";
-          result.replaceChildren(message, link);
-          link.addEventListener("click", () => {
-            window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-          }, { once: true });
-        } catch (error) {
-          const message = document.createElement("p");
-          message.className = "error";
-          message.textContent = error.message;
-          result.replaceChildren(message);
-        } finally {
-          batchButton.disabled = false;
-        }
-      });
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || "Prediction failed.");
+      const percent = Math.round(data.churn_probability * 100);
       const result = document.createElement("div");
-      result.className = "result";
-      const heading = document.createElement("strong");
-      heading.textContent = `Estimated churn probability: ${(data.churn_probability * 100).toFixed(1)}%`;
-      const outcome = document.createElement("p");
-      outcome.textContent = data.will_churn
-        ? "The model predicts that this customer may churn."
-        : "The model predicts that this customer may stay.";
-      result.append(heading, outcome);
+      result.className = `result ${data.will_churn ? "risk" : "stable"}`;
+      const ring = document.createElement("div");
+      ring.className = "result-ring";
+      ring.style.setProperty("--probability", `${percent}%`);
+      ring.setAttribute("role", "img");
+      ring.setAttribute("aria-label", `Estimated churn probability ${percent} percent`);
+      const ringInner = document.createElement("div");
+      ringInner.className = "result-ring-inner";
+      const score = document.createElement("strong");
+      score.textContent = `${percent}%`;
+      const scoreLabel = document.createElement("small");
+      scoreLabel.textContent = "risk";
+      ringInner.append(score, scoreLabel);
+      ring.append(ringInner);
+      const copy = document.createElement("div");
+      copy.className = "result-copy";
+      const label = document.createElement("p");
+      label.className = "eyebrow";
+      label.textContent = data.will_churn ? "Attention recommended" : "Lower churn signal";
+      const title = document.createElement("h3");
+      title.textContent = data.will_churn ? "Customer may churn" : "Customer may stay";
+      const description = document.createElement("p");
+      description.textContent = "Based on the profile details and this demo model.";
+      copy.append(label, title, description);
+      result.append(ring, copy);
       document.querySelector("#result").replaceChildren(result);
     } catch (error) {
       const message = document.createElement("p");
@@ -286,33 +475,77 @@ def home():
       button.disabled = false;
     }
   });
+  const batchForm = document.querySelector("#batch-form");
+  const batchButton = document.querySelector("#batch-submit");
+  batchForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    batchButton.disabled = true;
+    const result = document.querySelector("#batch-result");
+    result.textContent = "Scoring customer list…";
+    try {
+      const response = await fetch("/api/predict-batch", {
+        method: "POST",
+        body: new FormData(batchForm)
+      });
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.detail || "Batch prediction failed.");
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.className = "download";
+      link.href = url;
+      link.download = "customer-churn-predictions.csv";
+      link.textContent = "Download prediction results";
+      const message = document.createElement("p");
+      message.className = "batch-success";
+      message.textContent = "Your customer results are ready.";
+      result.replaceChildren(message, link);
+      link.addEventListener("click", () => {
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }, { once: true });
+    } catch (error) {
+      const message = document.createElement("p");
+      message.className = "error";
+      message.textContent = error.message;
+      result.replaceChildren(message);
+    } finally {
+      batchButton.disabled = false;
+    }
+  });
   async function loadMetrics() {
     const response = await fetch("/api/metrics");
     const data = await response.json();
     if (!response.ok) throw new Error(data.detail || "Could not load evaluation.");
-    document.querySelector("#records").textContent = `Evaluation uses a held-out test split from ${data.total_rows} synthetic sample records.`;
+    document.querySelector("#records").textContent = `Held-out evaluation · ${data.total_rows} synthetic records`;
     document.querySelector("#accuracy").textContent = `${(data.accuracy * 100).toFixed(0)}%`;
     document.querySelector("#precision").textContent = `${(data.precision * 100).toFixed(0)}%`;
     document.querySelector("#recall").textContent = `${(data.recall * 100).toFixed(0)}%`;
     const matrix = data.confusion_matrix;
-    document.querySelector("#matrix").textContent =
-      `Actual stay → predicted stay: ${matrix[0][0]} · Actual stay → predicted churn: ${matrix[0][1]} · Actual churn → predicted stay: ${matrix[1][0]} · Actual churn → predicted churn: ${matrix[1][1]}`;
-    const table = document.createElement("table");
+    document.querySelectorAll("#matrix .matrix-value").forEach((cell, index) => {
+      cell.textContent = matrix[Math.floor(index / 2)][index % 2];
+    });
+    const featureList = document.querySelector("#importance");
+    featureList.replaceChildren();
     for (const item of data.feature_importance) {
-      const row = table.insertRow();
-      const name = row.insertCell();
-      name.textContent = item.feature;
-      const value = row.insertCell();
+      const row = document.createElement("div");
+      const topline = document.createElement("div");
+      topline.className = "feature-topline";
+      const name = document.createElement("span");
+      name.textContent = item.feature.replaceAll("_", " ");
+      const value = document.createElement("strong");
       value.textContent = `${(item.importance * 100).toFixed(1)}%`;
-      const barCell = row.insertCell();
-      const bar = document.createElement("div");
-      bar.className = "bar";
-      const fill = document.createElement("span");
+      topline.append(name, value);
+      const track = document.createElement("div");
+      track.className = "feature-track";
+      const fill = document.createElement("div");
+      fill.className = "feature-fill";
       fill.style.width = `${item.importance * 100}%`;
-      bar.append(fill);
-      barCell.append(bar);
+      track.append(fill);
+      row.append(topline, track);
+      featureList.append(row);
     }
-    document.querySelector("#importance").replaceChildren(table);
   }
   async function loadDataset() {
     const response = await fetch("/api/data");
