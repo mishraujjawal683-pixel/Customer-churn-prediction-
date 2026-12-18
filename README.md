@@ -1,3 +1,4 @@
+link: https://customer-churn-prediction-nu-steel.vercel.app/
 # Customer Churn Prediction
 
 A web app that estimates churn probability from customer tenure, monthly charges, and contract type. A Random Forest classifier is trained on the small sample dataset included in `app.py`.
