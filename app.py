@@ -1,9 +1,11 @@
 from functools import lru_cache
+from io import BytesIO, StringIO
+import math
 from typing import Literal
 
 import pandas as pd
-from fastapi import FastAPI
-from fastapi.responses import HTMLResponse
+from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel, Field
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import RandomForestClassifier
@@ -15,6 +17,9 @@ from sklearn.preprocessing import OneHotEncoder
 
 app = FastAPI(title="Customer Churn Prediction")
 FEATURES = ["tenure", "monthly_charges", "contract"]
+CONTRACTS = {"Month-to-month", "One year", "Two year"}
+MAX_UPLOAD_BYTES = 2 * 1024 * 1024
+MAX_BATCH_ROWS = 5000
 
 
 class CustomerInput(BaseModel):
@@ -146,6 +151,8 @@ def home():
     .bar { height: 8px; background: #e6e8f4; border-radius: 8px; overflow: hidden; min-width: 80px; }
     .bar span { display: block; height: 100%; background: #4f46e5; }
     .error { color: #b42318; }
+    .batch-results { margin-top: 16px; }
+    .download { display: inline-block; margin: 8px 0; color: #4338ca; font-weight: 700; }
     @media (max-width: 560px) { body { padding: 24px 12px; } .card { padding: 18px; } .metrics { grid-template-columns: 1fr; } }
   </style>
 </head>
@@ -171,6 +178,17 @@ def home():
       <p><button id="submit" type="submit">Predict Churn</button></p>
     </form>
     <div id="result" aria-live="polite"></div>
+  </section>
+  <section class="card">
+    <h2>Batch Predictions</h2>
+    <p>Upload a CSV with <code>tenure</code>, <code>monthly_charges</code>, and <code>contract</code> columns. Maximum 5,000 customers per file.</p>
+    <p class="muted">Contract values: Month-to-month, One year, or Two year.</p>
+    <form id="batch-form">
+      <label for="csv-file">Customer CSV file</label>
+      <input id="csv-file" name="file" type="file" accept=".csv,text/csv" required>
+      <p><button id="batch-submit" type="submit">Predict CSV</button></p>
+    </form>
+    <div id="batch-result" aria-live="polite"></div>
   </section>
   <section class="card">
     <h2>Model Evaluation</h2>
@@ -208,6 +226,44 @@ def home():
           monthly_charges: Number(values.monthly_charges),
           contract: values.contract
         })
+      });
+      const batchForm = document.querySelector("#batch-form");
+      const batchButton = document.querySelector("#batch-submit");
+      batchForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        batchButton.disabled = true;
+        const result = document.querySelector("#batch-result");
+        result.textContent = "Processing customers…";
+        try {
+          const response = await fetch("/api/predict-batch", {
+            method: "POST",
+            body: new FormData(batchForm)
+          });
+          if (!response.ok) {
+            const error = await response.json();
+            throw new Error(error.detail || "Batch prediction failed.");
+          }
+          const blob = await response.blob();
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement("a");
+          link.className = "download";
+          link.href = url;
+          link.download = "customer-churn-predictions.csv";
+          link.textContent = "Download prediction results (CSV)";
+          const message = document.createElement("p");
+          message.textContent = "Predictions are ready.";
+          result.replaceChildren(message, link);
+          link.addEventListener("click", () => {
+            window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+          }, { once: true });
+        } catch (error) {
+          const message = document.createElement("p");
+          message.className = "error";
+          message.textContent = error.message;
+          result.replaceChildren(message);
+        } finally {
+          batchButton.disabled = false;
+        }
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || "Prediction failed.");
@@ -300,6 +356,81 @@ def predict(customer: CustomerInput):
         "will_churn": bool(model.predict(customer_data)[0]),
         "churn_probability": probability,
     }
+
+
+@app.post("/api/predict-batch")
+async def predict_batch(file: UploadFile = File(...)):
+    if file.filename and not file.filename.lower().endswith(".csv"):
+        raise HTTPException(status_code=400, detail="Upload a .csv file.")
+
+    content = await file.read(MAX_UPLOAD_BYTES + 1)
+    if len(content) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="CSV must be 2 MB or smaller.")
+    if not content:
+        raise HTTPException(status_code=400, detail="CSV file is empty.")
+
+    try:
+        customers = pd.read_csv(BytesIO(content))
+    except (UnicodeDecodeError, pd.errors.ParserError, ValueError) as error:
+        raise HTTPException(status_code=400, detail="Could not read the CSV file.") from error
+
+    missing_columns = [column for column in FEATURES if column not in customers.columns]
+    if missing_columns:
+        raise HTTPException(
+            status_code=400,
+            detail=f"CSV is missing required columns: {', '.join(missing_columns)}.",
+        )
+    if customers.empty:
+        raise HTTPException(status_code=400, detail="CSV has no customer rows.")
+    if len(customers) > MAX_BATCH_ROWS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"CSV can contain at most {MAX_BATCH_ROWS} customer rows.",
+        )
+
+    records = customers[FEATURES].copy()
+    records["tenure"] = pd.to_numeric(records["tenure"], errors="coerce")
+    records["monthly_charges"] = pd.to_numeric(
+        records["monthly_charges"], errors="coerce"
+    )
+    invalid_tenure = (
+        records["tenure"].isna()
+        | ~records["tenure"].between(0, 72)
+        | (records["tenure"] % 1 != 0)
+    )
+    invalid_charges = (
+        records["monthly_charges"].isna()
+        | ~records["monthly_charges"].between(0, 1000)
+        | ~records["monthly_charges"].map(math.isfinite)
+    )
+    invalid_contract = ~records["contract"].isin(CONTRACTS)
+    invalid_rows = invalid_tenure | invalid_charges | invalid_contract
+    if invalid_rows.any():
+        rows = (invalid_rows[invalid_rows].index + 2).tolist()[:10]
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid customer data on CSV row(s): {', '.join(map(str, rows))}. "
+            "Check ranges and contract values.",
+        )
+
+    records["tenure"] = records["tenure"].astype(int)
+    prediction_model = get_model()["model"]
+    classifier = prediction_model.named_steps["classifier"]
+    probabilities = prediction_model.predict_proba(records)[
+        :, list(classifier.classes_).index(1)
+    ]
+    predictions = prediction_model.predict(records)
+    output = records.copy()
+    output["predicted_churn"] = ["Yes" if prediction else "No" for prediction in predictions]
+    output["churn_probability"] = [round(float(probability), 4) for probability in probabilities]
+    csv_content = output.to_csv(index=False)
+    return Response(
+        content=csv_content,
+        media_type="text/csv",
+        headers={
+            "Content-Disposition": 'attachment; filename="customer-churn-predictions.csv"'
+        },
+    )
 
 
 @app.get("/api/metrics")

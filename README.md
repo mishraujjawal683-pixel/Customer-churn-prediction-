@@ -15,4 +15,4 @@ Open `http://127.0.0.1:8000` in a browser. Interactive API documentation is avai
 
 Import this repository into Vercel and deploy from the `main` branch. Vercel detects the FastAPI application exported as `app` in `app.py`.
 
-The app includes customer churn predictions, held-out accuracy/precision/recall, a confusion matrix, feature importance, and the sample dataset. The included dataset has only 20 synthetic records, so model results are for demonstration and should not be used for real customer decisions.
+The app includes individual and batch CSV churn predictions, downloadable prediction results, held-out accuracy/precision/recall, a confusion matrix, feature importance, and the sample dataset. Batch CSV files must include `tenure`, `monthly_charges`, and `contract` columns and may contain up to 5,000 customer rows. The included training dataset has only 20 synthetic records, so model results are for demonstration and should not be used for real customer decisions.
